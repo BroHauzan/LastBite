@@ -1,0 +1,3 @@
+-keep class com.lastbite.app.core.LastBiteNative { *; }
+-keep class com.lastbite.app.core.** { *; }
+-keepattributes *Annotation*, Signature

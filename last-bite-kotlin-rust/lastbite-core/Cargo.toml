@@ -1,0 +1,22 @@
+[package]
+name = "lastbite-core"
+version = "1.0.0"
+edition = "2021"
+description = "Lightweight, memory-safe Rust core engine for Last Bite food rescue Android app"
+license = "MIT"
+
+[lib]
+name = "lastbite_core"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+jni = { version = "0.21", default-features = false }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="lb_primary">#42792F</color>
+    <color name="lb_surface">#F7F8F7</color>
+    <color name="lb_ink">#181D13</color>
+</resources>
