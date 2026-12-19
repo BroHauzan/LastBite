@@ -8,6 +8,8 @@ on:
 jobs:
   build-apk:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
 
     steps:
       - name: Checkout repository
@@ -68,3 +70,12 @@ jobs:
         with:
           name: LastBite-APK
           path: android-app/app/build/outputs/apk/release/*.apk
+      - name: Publish APK to GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.0
+          name: Last Bite v1.0.0 (Kotlin + Rust)
+          body: |
+            Rilis APK Last Bite (Kotlin Jetpack Compose + Rust JNI core + Apple fluid animations).
+            14 layar lengkap (Auth, Buyer, Vendor, Admin) dengan Demo Role Switcher.
+          files: android-app/app/build/outputs/apk/release/*.apk
