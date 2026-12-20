@@ -8,6 +8,10 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.LocationOn
+import androidx.compose.material.icons.rounded.MailOutline
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -23,12 +27,18 @@ import com.lastbite.app.core.AppState
 import com.lastbite.app.motion.fluidPress
 import com.lastbite.app.motion.staggeredReveal
 import com.lastbite.app.theme.LastBiteColors
+import com.lastbite.app.ui.components.MiniMapPreviewCard
 import com.lastbite.app.ui.components.SlidingSegmentedPill
 import com.lastbite.app.ui.components.StatusPill
 
+/**
+ * Pixel-faithful Admin Vendor Verification matching Stitch screenshot:
+ * 3-tab pill bar, vendor card with embedded mini map preview + GPS coordinates,
+ * soft-red outlined Reject + solid olive Approve & Send Email.
+ */
 @Composable
 fun AdminVendorVerificationScreen(state: AppState) {
-    var selectedTab by remember { mutableIntStateOf(0) } // 0=Pending, 1=Approved, 2=Rejected
+    var selectedTab by remember { mutableIntStateOf(0) }
     val haptics = LocalHapticFeedback.current
 
     val pendingCount = state.vendors.count { it.status == "pending" }
@@ -42,22 +52,22 @@ fun AdminVendorVerificationScreen(state: AppState) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(LastBiteColors.SurfaceBg)
+            .background(Color.White)
             .statusBarsPadding()
-            .padding(horizontal = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+            .padding(horizontal = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Spacer(Modifier.height(10.dp))
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().padding(end = 68.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("Vendor Approvals", style = MaterialTheme.typography.headlineLarge)
+            Text("Vendor Approvals", style = MaterialTheme.typography.headlineMedium)
             StatusPill(
                 text = "Admin",
-                bgColor = LastBiteColors.SageTint,
-                textColor = LastBiteColors.PrimaryPressed
+                bgColor = LastBiteColors.InputFill,
+                textColor = LastBiteColors.Muted
             )
         }
 
@@ -69,116 +79,76 @@ fun AdminVendorVerificationScreen(state: AppState) {
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = 40.dp),
+            contentPadding = PaddingValues(bottom = 36.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            if (filtered.isEmpty()) {
-                item {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 48.dp),
-                        contentAlignment = Alignment.Center
+            itemsIndexed(filtered, key = { _, v -> v.id }) { idx, vendor ->
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .staggeredReveal(idx)
+                        .clip(RoundedCornerShape(16.dp))
+                        .border(1.dp, LastBiteColors.Hairline, RoundedCornerShape(16.dp))
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
+                        Text(vendor.name, style = MaterialTheme.typography.titleMedium)
                         Text(
-                            "No $statusFilter vendors in queue.",
-                            style = MaterialTheme.typography.bodyMedium
+                            vendor.category.replaceFirstChar { it.uppercase() },
+                            style = MaterialTheme.typography.labelSmall
                         )
                     }
-                }
-            } else {
-                itemsIndexed(filtered, key = { _, v -> v.id }) { index, vendor ->
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .staggeredReveal(index)
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(LastBiteColors.CardWhite)
-                            .border(1.dp, LastBiteColors.Hairline, RoundedCornerShape(20.dp))
-                            .padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column {
-                                Text(vendor.name, style = MaterialTheme.typography.titleLarge)
-                                Text(
-                                    "${vendor.category.replaceFirstChar { it.uppercase() }} · ${vendor.email}",
-                                    style = MaterialTheme.typography.bodyMedium
-                                )
-                            }
-                            StatusPill(
-                                text = vendor.status.replaceFirstChar { it.uppercase() },
-                                bgColor = when (vendor.status) {
-                                    "approved" -> LastBiteColors.SageTint
-                                    "rejected" -> LastBiteColors.RejectTint
-                                    else -> LastBiteColors.AmberSoft
-                                },
-                                textColor = when (vendor.status) {
-                                    "approved" -> LastBiteColors.PrimaryPressed
-                                    "rejected" -> LastBiteColors.RejectRed
-                                    else -> LastBiteColors.AmberBadge
-                                }
-                            )
-                        }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Icon(Icons.Rounded.MailOutline, contentDescription = null, tint = LastBiteColors.Subtle, modifier = Modifier.size(14.dp))
+                        Text(vendor.email, style = MaterialTheme.typography.labelSmall)
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Icon(Icons.Rounded.LocationOn, contentDescription = null, tint = LastBiteColors.Subtle, modifier = Modifier.size(14.dp))
+                        Text(vendor.address, style = MaterialTheme.typography.labelSmall)
+                    }
 
-                        Text(
-                            text = "${vendor.address}\nGPS: ${vendor.lat}, ${vendor.lon}",
-                            style = MaterialTheme.typography.bodyMedium
+                    if (vendor.status == "pending") {
+                        MiniMapPreviewCard(
+                            badgeText = "${vendor.lat}, ${vendor.lon}",
+                            height = 84.dp
                         )
-
-                        if (vendor.status == "pending") {
-                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                val rejectInteraction = remember { MutableInteractionSource() }
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(44.dp)
-                                        .fluidPress(rejectInteraction, pressedScale = 0.95f)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(LastBiteColors.RejectTint)
-                                        .clickable(
-                                            interactionSource = rejectInteraction,
-                                            indication = null
-                                        ) {
-                                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                            state.setVendorStatus(vendor.id, "rejected")
-                                        },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        "Reject",
-                                        style = MaterialTheme.typography.labelLarge.copy(
-                                            color = LastBiteColors.RejectRed,
-                                            fontWeight = FontWeight.SemiBold
-                                        )
-                                    )
-                                }
-
-                                val approveInteraction = remember { MutableInteractionSource() }
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1.4f)
-                                        .height(44.dp)
-                                        .fluidPress(approveInteraction, pressedScale = 0.95f, enableHaptic = true)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(LastBiteColors.OliveHeader)
-                                        .clickable(
-                                            interactionSource = approveInteraction,
-                                            indication = null
-                                        ) {
-                                            state.setVendorStatus(vendor.id, "approved")
-                                        },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        "Approve & Send Email",
-                                        style = MaterialTheme.typography.labelLarge.copy(color = Color.White)
-                                    )
-                                }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            val rejectInteraction = remember { MutableInteractionSource() }
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(40.dp)
+                                    .fluidPress(rejectInteraction, 0.95f)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(LastBiteColors.RejectTint)
+                                    .border(1.dp, LastBiteColors.RejectBorder, RoundedCornerShape(10.dp))
+                                    .clickable(interactionSource = rejectInteraction, indication = null) {
+                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        state.setVendorStatus(vendor.id, "rejected")
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text("Reject", style = MaterialTheme.typography.labelMedium.copy(color = LastBiteColors.RejectRed, fontWeight = FontWeight.Bold))
+                            }
+                            val approveInteraction = remember { MutableInteractionSource() }
+                            Box(
+                                modifier = Modifier
+                                    .weight(1.4f)
+                                    .height(40.dp)
+                                    .fluidPress(approveInteraction, 0.95f, enableHaptic = true)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(LastBiteColors.Olive)
+                                    .clickable(interactionSource = approveInteraction, indication = null) {
+                                        state.setVendorStatus(vendor.id, "approved")
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text("Approve & Send Email", style = MaterialTheme.typography.labelMedium.copy(color = Color.White, fontWeight = FontWeight.Bold))
                             }
                         }
                     }

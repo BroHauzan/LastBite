@@ -11,18 +11,21 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.LocationOn
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.ContentScale
@@ -36,17 +39,16 @@ import com.lastbite.app.core.formatIdrShort
 import com.lastbite.app.motion.MotionTokens
 import com.lastbite.app.motion.fluidPress
 import com.lastbite.app.theme.LastBiteColors
-import com.lastbite.app.ui.components.FluidPrimaryButton
 import com.lastbite.app.ui.components.PricePair
 import com.lastbite.app.ui.components.drawableForImageKey
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 /**
- * Nearby Map Discovery featuring:
- * - Live Haversine radius slider backed by Rust core.
- * - Draggable preview sheet with Apple 1:1 tracking, rubber-banding,
- *   velocity handoff, and exponential-decay momentum projection.
+ * Pixel-faithful Nearby Map Discovery matching Stitch screenshot:
+ * Light warm-gray Lumajang street grid, olive speech-bubble price markers,
+ * top floating pill search bar, and compact white preview card with `View` button.
+ * Retains Apple momentum-projection & rubber-banding physics on the preview card!
  */
 @Composable
 fun NearbyMapDiscoveryScreen(state: AppState) {
@@ -55,108 +57,88 @@ fun NearbyMapDiscoveryScreen(state: AppState) {
     var activeIndex by remember { mutableIntStateOf(0) }
     val activeProduct = products.getOrNull(activeIndex.coerceIn(0, (products.size - 1).coerceAtLeast(0)))
 
-    // Draggable bottom sheet offset (0f = expanded, 140f = peek)
     val sheetOffsetY = remember { Animatable(0f) }
     val velocityTracker = remember { VelocityTracker() }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFFE7EFE4))
+            .background(Color(0xFFF3F4F1))
     ) {
-        // Stylized Lumajang street map canvas
+        // Minimal Lumajang street grid matching Stitch map aesthetic
         Canvas(modifier = Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
-            // Subtle city roads grid
-            val roadColor = Color.White.copy(alpha = 0.72f)
-            drawLine(roadColor, Offset(0f, h * 0.28f), Offset(w, h * 0.34f), strokeWidth = 22f)
-            drawLine(roadColor, Offset(0f, h * 0.52f), Offset(w, h * 0.46f), strokeWidth = 18f)
-            drawLine(roadColor, Offset(w * 0.22f, 0f), Offset(w * 0.34f, h), strokeWidth = 20f)
-            drawLine(roadColor, Offset(w * 0.68f, 0f), Offset(w * 0.58f, h), strokeWidth = 16f)
+            // Grid streets
+            for (i in 1..4) {
+                drawLine(Color.White, Offset(w * (i * 0.2f), 0f), Offset(w * (i * 0.2f), h), strokeWidth = 14f)
+            }
+            for (j in 1..6) {
+                drawLine(Color.White, Offset(0f, h * (j * 0.14f)), Offset(w, h * (j * 0.14f)), strokeWidth = 14f)
+            }
+            // Diagonal main road Jl. PB Sudirman
+            drawLine(Color.White, Offset(0f, h * 0.56f), Offset(w, h * 0.36f), strokeWidth = 24f)
 
-            // Alun-Alun park block
+            // Alun-Alun green park blocks
             drawRoundRect(
-                color = Color(0xFFCDE2C5),
-                topLeft = Offset(w * 0.34f, h * 0.27f),
-                size = androidx.compose.ui.geometry.Size(w * 0.24f, h * 0.14f),
-                cornerRadius = androidx.compose.ui.geometry.CornerRadius(24f, 24f)
+                color = Color(0xFFDEE7D7),
+                topLeft = Offset(w * 0.18f, h * 0.26f),
+                size = Size(w * 0.25f, h * 0.13f),
+                cornerRadius = CornerRadius(14f, 14f)
+            )
+            drawRoundRect(
+                color = Color(0xFFE7EDE2),
+                topLeft = Offset(w * 0.62f, h * 0.18f),
+                size = Size(w * 0.22f, h * 0.10f),
+                cornerRadius = CornerRadius(12f, 12f)
             )
 
-            // Haversine radius circle
-            val radiusPx = (state.radiusKm / 5.0).toFloat() * (w * 0.46f)
-            drawCircle(
-                color = LastBiteColors.Primary.copy(alpha = 0.10f),
-                radius = radiusPx,
-                center = Offset(w * 0.46f, h * 0.34f)
-            )
-            drawCircle(
-                color = LastBiteColors.Primary.copy(alpha = 0.45f),
-                radius = radiusPx,
-                center = Offset(w * 0.46f, h * 0.34f),
-                style = androidx.compose.ui.graphics.drawscope.Stroke(
-                    width = 3f,
-                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 10f))
-                )
-            )
-            // User GPS dot
-            drawCircle(
-                color = Color(0xFF2563EB),
-                radius = 12f,
-                center = Offset(w * 0.46f, h * 0.34f)
-            )
-            drawCircle(
-                color = Color.White,
-                radius = 5f,
-                center = Offset(w * 0.46f, h * 0.34f)
-            )
+            // User location dot
+            drawCircle(Color.White, radius = 14f, center = Offset(w * 0.34f, h * 0.38f))
+            drawCircle(LastBiteColors.Olive, radius = 8f, center = Offset(w * 0.34f, h * 0.38f))
         }
 
-        // Map pin pills positioned around Alun-Alun Lumajang
+        // Minimal street labels
+        Text(
+            "LUMAJANG",
+            style = MaterialTheme.typography.labelSmall.copy(color = LastBiteColors.Muted, fontWeight = FontWeight.Bold),
+            modifier = Modifier.offset(x = 160.dp, y = 110.dp)
+        )
+        Text(
+            "Alun-Alun",
+            style = MaterialTheme.typography.labelSmall.copy(color = LastBiteColors.OliveDark),
+            modifier = Modifier.offset(x = 92.dp, y = 265.dp)
+        )
+
+        // Compact olive price markers
         val pinOffsets = remember {
-            listOf(
-                0.56f to 0.28f,
-                0.28f to 0.38f,
-                0.66f to 0.44f,
-                0.24f to 0.24f,
-                0.48f to 0.48f,
-                0.70f to 0.22f
-            )
+            listOf(0.56f to 0.40f, 0.22f to 0.22f, 0.72f to 0.34f, 0.68f to 0.50f, 0.32f to 0.52f)
         }
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val maxW = maxWidth
             val maxH = maxHeight
-            products.take(6).forEachIndexed { idx, p ->
+            products.take(5).forEachIndexed { idx, p ->
                 val (fx, fy) = pinOffsets[idx % pinOffsets.size]
                 val selected = idx == activeIndex
                 val interaction = remember { MutableInteractionSource() }
                 Box(
                     modifier = Modifier
-                        .offset(x = maxW * fx - 26.dp, y = maxH * fy - 16.dp)
-                        .fluidPress(interaction, pressedScale = 0.90f, enableHaptic = true)
-                        .shadow(if (selected) 8.dp else 4.dp, CircleShape)
-                        .clip(CircleShape)
-                        .background(if (selected) LastBiteColors.Primary else LastBiteColors.CardWhite)
-                        .border(
-                            1.5.dp,
-                            if (selected) Color.White else LastBiteColors.Primary.copy(alpha = 0.3f),
-                            CircleShape
-                        )
-                        .clickable(
-                            interactionSource = interaction,
-                            indication = null
-                        ) {
+                        .offset(x = maxW * fx - 22.dp, y = maxH * fy - 14.dp)
+                        .fluidPress(interaction, pressedScale = 0.88f, enableHaptic = true)
+                        .shadow(if (selected) 8.dp else 4.dp, RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(if (selected) LastBiteColors.Olive else LastBiteColors.OliveDark)
+                        .border(if (selected) 2.dp else 0.dp, Color.White, RoundedCornerShape(10.dp))
+                        .clickable(interactionSource = interaction, indication = null) {
                             activeIndex = idx
-                            scope.launch {
-                                sheetOffsetY.animateTo(0f, MotionTokens.defaultSpring(0.32f))
-                            }
+                            scope.launch { sheetOffsetY.animateTo(0f, MotionTokens.defaultSpring(0.3f)) }
                         }
-                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                        .padding(horizontal = 10.dp, vertical = 5.dp)
                 ) {
                     Text(
-                        text = formatIdrShort(p.rescuePriceIdr),
-                        style = MaterialTheme.typography.labelLarge.copy(
-                            color = if (selected) Color.White else LastBiteColors.Ink,
+                        formatIdrShort(p.rescuePriceIdr),
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            color = Color.White,
                             fontWeight = FontWeight.Bold
                         )
                     )
@@ -164,57 +146,48 @@ fun NearbyMapDiscoveryScreen(state: AppState) {
             }
         }
 
-        // Top translucent radius control card
-        Column(
+        // Top floating location pill
+        Row(
             modifier = Modifier
                 .statusBarsPadding()
-                .padding(start = 16.dp, end = 96.dp, top = 8.dp)
-                .shadow(10.dp, RoundedCornerShape(18.dp), ambientColor = Color.Black.copy(alpha = 0.08f))
-                .clip(RoundedCornerShape(18.dp))
-                .background(LastBiteColors.TranslucentGlass)
-                .border(1.dp, LastBiteColors.TranslucentHighlight, RoundedCornerShape(18.dp))
-                .padding(horizontal = 14.dp, vertical = 10.dp)
+                .padding(start = 16.dp, end = 92.dp, top = 8.dp)
+                .fillMaxWidth()
+                .shadow(8.dp, RoundedCornerShape(16.dp), ambientColor = Color.Black.copy(alpha = 0.08f))
+                .clip(RoundedCornerShape(16.dp))
+                .background(Color.White)
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = "Within ${"%.1f".format(state.radiusKm)} km · Lumajang",
-                style = MaterialTheme.typography.labelLarge
-            )
-            Slider(
-                value = state.radiusKm.toFloat(),
-                onValueChange = {
-                    state.radiusKm = it.toDouble()
-                    state.refreshProducts()
-                },
-                valueRange = 0.5f..5.0f,
-                colors = SliderDefaults.colors(
-                    thumbColor = LastBiteColors.Primary,
-                    activeTrackColor = LastBiteColors.Primary
-                ),
-                modifier = Modifier.height(26.dp)
-            )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Icon(Icons.Rounded.LocationOn, contentDescription = null, tint = LastBiteColors.Olive, modifier = Modifier.size(16.dp))
+                Text(
+                    "Within ${state.radiusKm.toInt()} km · Lumajang",
+                    style = MaterialTheme.typography.labelLarge
+                )
+            }
+            Icon(Icons.Rounded.Tune, contentDescription = null, tint = LastBiteColors.Muted, modifier = Modifier.size(18.dp))
         }
 
-        // Draggable Apple-physics preview sheet with momentum projection & rubber-banding
+        // Compact bottom preview card with Apple momentum-projection drag
         if (activeProduct != null) {
-            Column(
+            Row(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(bottom = 92.dp, start = 16.dp, end = 16.dp)
+                    .padding(bottom = 72.dp, start = 14.dp, end = 14.dp)
                     .offset { IntOffset(0, sheetOffsetY.value.roundToInt()) }
-                    .shadow(18.dp, RoundedCornerShape(24.dp), ambientColor = Color.Black.copy(alpha = 0.14f))
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(LastBiteColors.CardWhite)
+                    .fillMaxWidth()
+                    .shadow(14.dp, RoundedCornerShape(18.dp), ambientColor = Color.Black.copy(alpha = 0.12f))
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(Color.White)
                     .pointerInput(Unit) {
                         detectVerticalDragGestures(
-                            onDragStart = {
-                                velocityTracker.resetTracking()
-                            },
+                            onDragStart = { velocityTracker.resetTracking() },
                             onDragEnd = {
                                 val velocity = velocityTracker.calculateVelocity().y
                                 val projected = sheetOffsetY.value + MotionTokens.project(velocity, 0.99f)
-                                val target = if (projected > 75f) 110f else 0f
+                                val target = if (projected > 65f) 80f else 0f
                                 scope.launch {
-                                    // Momentum-driven release uses damping = 0.8f with velocity handoff
                                     sheetOffsetY.animateTo(
                                         targetValue = target,
                                         animationSpec = MotionTokens.momentumSpring(0.32f),
@@ -226,67 +199,53 @@ fun NearbyMapDiscoveryScreen(state: AppState) {
                                 change.consume()
                                 velocityTracker.addPosition(change.uptimeMillis, change.position)
                                 val next = sheetOffsetY.value + dragAmount
-                                // Rubber-band past top (0f) and bottom (110f) bounds
                                 val clamped = when {
-                                    next < 0f -> -MotionTokens.rubberband(-next, 240f)
-                                    next > 110f -> 110f + MotionTokens.rubberband(next - 110f, 240f)
+                                    next < 0f -> -MotionTokens.rubberband(-next, 200f)
+                                    next > 80f -> 80f + MotionTokens.rubberband(next - 80f, 200f)
                                     else -> next
                                 }
                                 scope.launch { sheetOffsetY.snapTo(clamped) }
                             }
                         )
                     }
-                    .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                    .padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                Image(
+                    painter = painterResource(drawableForImageKey(activeProduct.imageKey)),
+                    contentDescription = activeProduct.name,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .size(64.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                )
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        "${activeProduct.vendorName} · ${activeProduct.distanceKm} km",
+                        style = MaterialTheme.typography.labelSmall
+                    )
+                    Text(activeProduct.name, style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "Pickup by ${activeProduct.pickupEnd} · ${activeProduct.stock} left",
+                        style = MaterialTheme.typography.labelSmall
+                    )
+                    PricePair(activeProduct.rescuePriceIdr, activeProduct.originalPriceIdr)
+                }
+                val viewInteraction = remember { MutableInteractionSource() }
                 Box(
                     modifier = Modifier
-                        .align(Alignment.CenterHorizontally)
-                        .width(38.dp)
-                        .height(4.dp)
-                        .clip(CircleShape)
-                        .background(LastBiteColors.Hairline)
-                )
-
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                        .fluidPress(viewInteraction, 0.92f)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(LastBiteColors.Olive)
+                        .clickable(interactionSource = viewInteraction, indication = null) {
+                            state.selectedProduct = activeProduct
+                            state.navigateTo(Screen.BuyerFoodDetail)
+                        }
+                        .padding(horizontal = 16.dp, vertical = 9.dp)
                 ) {
-                    Image(
-                        painter = painterResource(drawableForImageKey(activeProduct.imageKey)),
-                        contentDescription = activeProduct.name,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .size(84.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                    )
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Text(
-                            text = "${activeProduct.vendorName} · ${activeProduct.distanceKm} km",
-                            style = MaterialTheme.typography.labelMedium.copy(color = LastBiteColors.Primary)
-                        )
-                        Text(
-                            text = activeProduct.name,
-                            style = MaterialTheme.typography.titleLarge
-                        )
-                        Text(
-                            text = "Pickup by ${activeProduct.pickupEnd} · ${activeProduct.stock} left",
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                        PricePair(activeProduct.rescuePriceIdr, activeProduct.originalPriceIdr)
-                    }
+                    Text("View", style = MaterialTheme.typography.labelMedium.copy(color = Color.White, fontWeight = FontWeight.Bold))
                 }
-
-                FluidPrimaryButton(
-                    text = "View Deal",
-                    onClick = {
-                        state.selectedProduct = activeProduct
-                        state.navigateTo(Screen.BuyerFoodDetail)
-                    }
-                )
             }
         }
     }

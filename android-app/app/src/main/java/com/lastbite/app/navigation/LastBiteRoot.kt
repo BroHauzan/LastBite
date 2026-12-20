@@ -1,5 +1,6 @@
 package com.lastbite.app.navigation
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -34,22 +35,21 @@ import com.lastbite.app.ui.auth.WelcomeScreen
 import com.lastbite.app.ui.buyer.*
 import com.lastbite.app.ui.components.BuyerBottomNavBar
 import com.lastbite.app.ui.components.DemoRoleSwitcher
+import com.lastbite.app.ui.components.VendorBottomNavBar
 import com.lastbite.app.ui.vendor.AddSurplusProductScreen
 import com.lastbite.app.ui.vendor.VendorProductDashboardScreen
 import com.lastbite.app.ui.vendor.VendorQrScannerScreen
 import kotlinx.coroutines.delay
 
-/**
- * Root navigation container implementing Apple spatial consistency:
- * - Enter & exit move along symmetric horizontal paths driven by critically damped springs.
- * - Falls back cleanly to opacity cross-fade when reduced-motion is enabled.
- * - Floating translucent BuyerBottomNavBar stays pinned across Buyer primary tabs.
- * - Floating DemoRoleSwitcher allows instant jumps across all 4 roles during demos.
- */
 @Composable
 fun LastBiteRoot() {
     val state = remember { AppState() }
     val reducedMotion = LocalReducedMotion.current
+
+    // Intercept Android edge-swipe & hardware Back button to pop in-app back stack
+    BackHandler(enabled = state.canGoBack()) {
+        state.navigateBack()
+    }
 
     val showBuyerNav = state.currentScreen in setOf(
         Screen.BuyerExploreHome,
@@ -57,8 +57,8 @@ fun LastBiteRoot() {
         Screen.QrPickupPass,
         Screen.Sdgs12ImpactProfile
     )
+    val showVendorNav = state.currentScreen == Screen.VendorProductDashboard
 
-    // Auto-clear brief toast banner
     LaunchedEffect(state.toastMessage) {
         if (state.toastMessage != null) {
             delay(1800)
@@ -74,8 +74,7 @@ fun LastBiteRoot() {
                     fadeIn(MotionTokens.reducedMotionFade(180)) togetherWith
                         fadeOut(MotionTokens.reducedMotionFade(140))
                 } else {
-                    val forward = targetState.ordinal >= initialState.ordinal
-                    val dir = if (forward) 1 else -1
+                    val dir = if (state.lastNavForward) 1 else -1
                     (slideInHorizontally(MotionTokens.spatialOffsetSpring) { it / 4 * dir } +
                         fadeIn(MotionTokens.reducedMotionFade(200))) togetherWith
                         (slideOutHorizontally(MotionTokens.spatialOffsetSpring) { -it / 5 * dir } +
@@ -110,18 +109,25 @@ fun LastBiteRoot() {
             )
         }
 
+        if (showVendorNav) {
+            VendorBottomNavBar(
+                currentScreen = state.currentScreen,
+                onNavigate = { state.navigateTo(it) },
+                modifier = Modifier.align(Alignment.BottomCenter)
+            )
+        }
+
         DemoRoleSwitcher(
             activeRole = state.activeRole,
             onSwitchRole = { state.switchRole(it) },
             modifier = Modifier.align(Alignment.TopEnd)
         )
 
-        // Subtle confirmation toast
         state.toastMessage?.let { msg ->
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(bottom = if (showBuyerNav) 94.dp else 36.dp)
+                    .padding(bottom = if (showBuyerNav || showVendorNav) 86.dp else 36.dp)
                     .clip(CircleShape)
                     .background(LastBiteColors.Ink)
                     .padding(horizontal = 18.dp, vertical = 10.dp)

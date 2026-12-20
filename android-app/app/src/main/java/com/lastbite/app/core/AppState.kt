@@ -2,6 +2,7 @@ package com.lastbite.app.core
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -48,8 +49,11 @@ class AppState {
     val userLon = 113.2248
 
     var currentScreen by mutableStateOf(Screen.Welcome)
-    var previousScreen by mutableStateOf<Screen?>(null)
+    var lastNavForward by mutableStateOf(true)
     var activeRole by mutableStateOf(DemoRole.Auth)
+
+    // Real navigation back stack so Android edge-swipe / back button returns cleanly!
+    val backStack = mutableStateListOf<Screen>()
 
     var selectedCategory by mutableStateOf("all")
     var searchQuery by mutableStateOf("")
@@ -65,16 +69,13 @@ class AppState {
     var registeredVendor by mutableStateOf<Vendor?>(null)
     var toastMessage by mutableStateOf<String?>(null)
 
-    // Basket: productId -> quantity
     val basket = mutableStateMapOf<String, Int>()
 
     init {
         refreshAll()
     }
 
-    fun navigateTo(screen: Screen) {
-        previousScreen = currentScreen
-        currentScreen = screen
+    private fun updateRoleFor(screen: Screen) {
         activeRole = when (screen) {
             Screen.Welcome, Screen.SignUpSplit,
             Screen.MerchantRegistration, Screen.MerchantPendingVerification -> DemoRole.Auth
@@ -85,13 +86,39 @@ class AppState {
         }
     }
 
-    fun switchRole(role: DemoRole) {
-        when (role) {
-            DemoRole.Auth -> navigateTo(Screen.Welcome)
-            DemoRole.Buyer -> navigateTo(Screen.BuyerExploreHome)
-            DemoRole.Vendor -> navigateTo(Screen.VendorProductDashboard)
-            DemoRole.Admin -> navigateTo(Screen.AdminVendorVerification)
+    fun navigateTo(screen: Screen, pushToBackStack: Boolean = true) {
+        if (screen == currentScreen) return
+        if (pushToBackStack) {
+            backStack.add(currentScreen)
         }
+        lastNavForward = true
+        currentScreen = screen
+        updateRoleFor(screen)
+    }
+
+    fun canGoBack(): Boolean = backStack.isNotEmpty()
+
+    /** Pops the last screen from backStack. Returns true if handled, false if at root. */
+    fun navigateBack(): Boolean {
+        if (backStack.isEmpty()) return false
+        val previous = backStack.removeAt(backStack.lastIndex)
+        lastNavForward = false
+        currentScreen = previous
+        updateRoleFor(previous)
+        return true
+    }
+
+    fun switchRole(role: DemoRole) {
+        backStack.clear()
+        val target = when (role) {
+            DemoRole.Auth -> Screen.Welcome
+            DemoRole.Buyer -> Screen.BuyerExploreHome
+            DemoRole.Vendor -> Screen.VendorProductDashboard
+            DemoRole.Admin -> Screen.AdminVendorVerification
+        }
+        lastNavForward = true
+        currentScreen = target
+        activeRole = role
     }
 
     fun refreshAll() {
@@ -105,38 +132,46 @@ class AppState {
     }
 
     fun refreshProducts() {
-        val catArg = if (selectedCategory == "all") "" else selectedCategory
-        val raw = LastBiteNative.queryProductsJson(userLat, userLon, radiusKm, catArg, searchQuery)
-        val resp = json.decodeFromString<ApiResponse<List<ProductWithDistance>>>(raw)
-        if (resp.ok && resp.data != null) {
-            products = resp.data
+        runCatching {
+            val catArg = if (selectedCategory == "all") "" else selectedCategory
+            val raw = LastBiteNative.queryProductsJson(userLat, userLon, radiusKm, catArg, searchQuery)
+            val resp = json.decodeFromString<ApiResponse<List<ProductWithDistance>>>(raw)
+            if (resp.ok && resp.data != null) {
+                products = resp.data
+            }
         }
     }
 
     fun refreshVendors() {
-        val raw = LastBiteNative.getVendorsJson()
-        val resp = json.decodeFromString<ApiResponse<List<Vendor>>>(raw)
-        if (resp.ok && resp.data != null) {
-            vendors = resp.data
-            registeredVendor = registeredVendor?.let { current ->
-                vendors.find { it.id == current.id } ?: current
-            } ?: vendors.firstOrNull()
+        runCatching {
+            val raw = LastBiteNative.getVendorsJson()
+            val resp = json.decodeFromString<ApiResponse<List<Vendor>>>(raw)
+            if (resp.ok && resp.data != null) {
+                vendors = resp.data
+                registeredVendor = registeredVendor?.let { current ->
+                    vendors.find { it.id == current.id } ?: current
+                } ?: vendors.firstOrNull()
+            }
         }
     }
 
     fun refreshOrders() {
-        val raw = LastBiteNative.getOrdersJson()
-        val resp = json.decodeFromString<ApiResponse<List<RescueOrder>>>(raw)
-        if (resp.ok && resp.data != null) {
-            orders = resp.data
+        runCatching {
+            val raw = LastBiteNative.getOrdersJson()
+            val resp = json.decodeFromString<ApiResponse<List<RescueOrder>>>(raw)
+            if (resp.ok && resp.data != null) {
+                orders = resp.data
+            }
         }
     }
 
     fun refreshImpact() {
-        val raw = LastBiteNative.getImpactJson()
-        val resp = json.decodeFromString<ApiResponse<ImpactSummary>>(raw)
-        if (resp.ok && resp.data != null) {
-            impact = resp.data
+        runCatching {
+            val raw = LastBiteNative.getImpactJson()
+            val resp = json.decodeFromString<ApiResponse<ImpactSummary>>(raw)
+            if (resp.ok && resp.data != null) {
+                impact = resp.data
+            }
         }
     }
 
@@ -155,62 +190,66 @@ class AppState {
 
     fun basketCount(): Int = basket.values.sum()
 
-    fun confirmReservation(): Result<RescueOrder> {
+    fun confirmReservation(): Result<RescueOrder> = runCatching {
         val reqs = basket.map { ReservationItemRequest(it.key, it.value) }
         val raw = LastBiteNative.createReservationJson(json.encodeToString(reqs))
         val resp = json.decodeFromString<ApiResponse<RescueOrder>>(raw)
-        return if (resp.ok && resp.data != null) {
+        if (resp.ok && resp.data != null) {
             basket.clear()
             activeOrder = resp.data
             refreshAll()
-            Result.success(resp.data)
+            resp.data
         } else {
-            Result.failure(Exception(resp.error ?: "Reservation failed"))
+            throw Exception(resp.error ?: "Reservation failed")
         }
     }
 
-    fun verifyQrPickup(rawQr: String): Result<RescueOrder> {
+    fun verifyQrPickup(rawQr: String): Result<RescueOrder> = runCatching {
         val raw = LastBiteNative.verifyQrPickupJson(rawQr)
         val resp = json.decodeFromString<ApiResponse<RescueOrder>>(raw)
-        return if (resp.ok && resp.data != null) {
+        if (resp.ok && resp.data != null) {
             activeOrder = resp.data
             refreshAll()
-            Result.success(resp.data)
+            resp.data
         } else {
-            Result.failure(Exception(resp.error ?: "Verification failed"))
+            throw Exception(resp.error ?: "Verification failed")
         }
     }
 
-    fun addSurplusProduct(req: AddProductRequest): Result<Boolean> {
+    fun addSurplusProduct(req: AddProductRequest): Result<Boolean> = runCatching {
         val raw = LastBiteNative.addProductJson(json.encodeToString(req))
         val resp = json.decodeFromString<ApiResponse<ProductWithDistance>>(raw)
-        return if (resp.ok) {
+        if (resp.ok) {
             refreshProducts()
-            Result.success(true)
+            true
         } else {
-            Result.failure(Exception(resp.error ?: "Failed to publish product"))
+            throw Exception(resp.error ?: "Failed to publish product")
         }
     }
 
     fun toggleProductActive(productId: String) {
-        LastBiteNative.toggleProductActiveJson(productId)
-        refreshProducts()
+        runCatching {
+            LastBiteNative.toggleProductActiveJson(productId)
+            refreshProducts()
+        }
     }
 
-    fun registerVendor(req: RegisterVendorRequest): Result<Vendor> {
+    fun registerVendor(req: RegisterVendorRequest): Result<Vendor> = runCatching {
         val raw = LastBiteNative.registerVendorJson(json.encodeToString(req))
         val resp = json.decodeFromString<ApiResponse<Vendor>>(raw)
-        return if (resp.ok && resp.data != null) {
+        if (resp.ok && resp.data != null) {
             registeredVendor = resp.data
             refreshVendors()
-            Result.success(resp.data)
+            resp.data
         } else {
-            Result.failure(Exception(resp.error ?: "Registration failed"))
+            throw Exception(resp.error ?: "Registration failed")
         }
     }
 
     fun setVendorStatus(vendorId: String, status: String) {
-        LastBiteNative.setVendorStatusJson(vendorId, status)
-        refreshVendors()
+        runCatching {
+            LastBiteNative.setVendorStatusJson(vendorId, status)
+            refreshVendors()
+        }
     }
 }

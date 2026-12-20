@@ -1,21 +1,19 @@
 package com.lastbite.app.ui.vendor
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ArrowBackIosNew
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.QrCodeScanner
-import androidx.compose.material3.*
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
@@ -24,13 +22,16 @@ import com.lastbite.app.core.AppState
 import com.lastbite.app.core.Screen
 import com.lastbite.app.core.formatIdrShort
 import com.lastbite.app.theme.LastBiteColors
+import com.lastbite.app.ui.components.CircularBackButton
 import com.lastbite.app.ui.components.FluidPrimaryButton
-import com.lastbite.app.ui.components.StatusPill
 
+/**
+ * Pixel-faithful Vendor QR Scanner matching Stitch screenshot:
+ * Pitch dark matte viewfinder with 4 minimal white corner L-brackets + crisp white bottom sheet.
+ */
 @Composable
 fun VendorQrScannerScreen(state: AppState) {
     val activeOrder = state.orders.firstOrNull { it.status == "pending_pickup" } ?: state.activeOrder
-    var inputCode by remember { mutableStateOf(activeOrder?.id ?: "#LB-2048") }
     var statusMsg by remember { mutableStateOf<String?>(null) }
     var isSuccess by remember { mutableStateOf(false) }
     val haptics = LocalHapticFeedback.current
@@ -38,131 +39,129 @@ fun VendorQrScannerScreen(state: AppState) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFF141812))
-            .statusBarsPadding()
-            .navigationBarsPadding()
-            .padding(20.dp),
-        verticalArrangement = Arrangement.SpaceBetween
+            .background(LastBiteColors.ScannerDark)
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        // Pitch dark camera area with thin white L-brackets
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1.2f)
+                .statusBarsPadding()
+        ) {
             Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.14f))
-                        .clickable { state.navigateTo(Screen.VendorProductDashboard) },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(Icons.Rounded.ArrowBackIosNew, contentDescription = "Back", tint = Color.White, modifier = Modifier.size(16.dp))
-                }
-                Text(
-                    "Scan QR Pass",
-                    style = MaterialTheme.typography.headlineMedium.copy(color = Color.White)
-                )
-            }
-
-            // Camera viewfinder frame
-            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(220.dp)
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(Color(0xFF1E241B))
-                    .border(2.dp, if (isSuccess) LastBiteColors.PrimaryBright else Color.White.copy(alpha = 0.35f), RoundedCornerShape(24.dp)),
-                contentAlignment = Alignment.Center
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Icon(
-                        imageVector = if (isSuccess) Icons.Rounded.CheckCircle else Icons.Rounded.QrCodeScanner,
-                        contentDescription = null,
-                        tint = if (isSuccess) LastBiteColors.PrimaryBright else Color.White.copy(alpha = 0.8f),
-                        modifier = Modifier.size(56.dp)
-                    )
+                CircularBackButton(
+                    onClick = { state.navigateBack() },
+                    tint = Color.White,
+                    bgColor = Color.White.copy(alpha = 0.14f)
+                )
+                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
                     Text(
-                        text = if (isSuccess) "Verified & SDG 12 Updated!" else "Point camera at buyer QR pass",
-                        style = MaterialTheme.typography.bodyMedium.copy(color = Color.White.copy(alpha = 0.85f))
+                        "Scan QR Pass",
+                        style = MaterialTheme.typography.titleLarge.copy(color = Color.White)
                     )
                 }
+                Spacer(Modifier.width(34.dp))
             }
 
-            OutlinedTextField(
-                value = inputCode,
-                onValueChange = { inputCode = it; statusMsg = null },
-                label = { Text("Or enter Order ID / QR payload") },
-                singleLine = true,
-                shape = RoundedCornerShape(14.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedTextColor = Color.White,
-                    unfocusedTextColor = Color.White,
-                    focusedBorderColor = LastBiteColors.PrimaryBright,
-                    unfocusedBorderColor = Color.White.copy(alpha = 0.3f),
-                    focusedLabelColor = LastBiteColors.PrimaryBright,
-                    unfocusedLabelColor = Color.White.copy(alpha = 0.6f)
-                ),
-                modifier = Modifier.fillMaxWidth()
-            )
+            // Minimal 4 corner scanner brackets
+            Canvas(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .size(185.dp)
+            ) {
+                val len = 34f
+                val stroke = 4.5f
+                val bracketColor = if (isSuccess) Color(0xFF81C76A) else Color.White.copy(alpha = 0.85f)
+                val w = size.width
+                val h = size.height
+                // Top-left
+                drawLine(bracketColor, Offset(0f, len), Offset(0f, 0f), stroke, StrokeCap.Round)
+                drawLine(bracketColor, Offset(0f, 0f), Offset(len, 0f), stroke, StrokeCap.Round)
+                // Top-right
+                drawLine(bracketColor, Offset(w - len, 0f), Offset(w, 0f), stroke, StrokeCap.Round)
+                drawLine(bracketColor, Offset(w, 0f), Offset(w, len), stroke, StrokeCap.Round)
+                // Bottom-left
+                drawLine(bracketColor, Offset(0f, h - len), Offset(0f, h), stroke, StrokeCap.Round)
+                drawLine(bracketColor, Offset(0f, h), Offset(len, h), stroke, StrokeCap.Round)
+                // Bottom-right
+                drawLine(bracketColor, Offset(w - len, h), Offset(w, h), stroke, StrokeCap.Round)
+                drawLine(bracketColor, Offset(w, h - len), Offset(w, h), stroke, StrokeCap.Round)
+            }
         }
 
+        // Crisp white bottom order sheet
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(24.dp))
-                .background(LastBiteColors.CardWhite)
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .weight(0.95f)
+                .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
+                .background(Color.White)
+                .navigationBarsPadding()
+                .padding(horizontal = 22.dp, vertical = 22.dp),
+            verticalArrangement = Arrangement.SpaceBetween
         ) {
-            if (activeOrder != null) {
-                Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                    Text("Order ${activeOrder.id}", style = MaterialTheme.typography.titleLarge)
-                    StatusPill(text = "+${activeOrder.totalWeightKg} kg impact")
-                }
-                activeOrder.items.forEach { item ->
-                    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
-                        Text("${item.quantity}x ${item.productName}", style = MaterialTheme.typography.bodyMedium)
-                        Text(formatIdrShort(item.unitPriceIdr * item.quantity), style = MaterialTheme.typography.labelLarge)
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (activeOrder != null) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Order ${activeOrder.id}", style = MaterialTheme.typography.titleLarge)
+                        Text(
+                            "+${activeOrder.totalWeightKg} kg impact",
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                color = LastBiteColors.Olive,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        )
+                    }
+                    HorizontalDivider(color = LastBiteColors.Hairline)
+                    activeOrder.items.forEach { item ->
+                        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+                            Text("${item.quantity}x ${item.productName}", style = MaterialTheme.typography.bodyMedium)
+                            Text(formatIdrShort(item.unitPriceIdr * item.quantity), style = MaterialTheme.typography.labelLarge)
+                        }
+                    }
+                    HorizontalDivider(color = LastBiteColors.Hairline)
+                    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                        Text("Cash Due at Counter", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            formatIdrShort(activeOrder.totalIdr),
+                            style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold)
+                        )
                     }
                 }
-                Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
-                    Text("Cash Due at Counter", style = MaterialTheme.typography.titleMedium)
+                statusMsg?.let { msg ->
                     Text(
-                        formatIdrShort(activeOrder.totalIdr),
-                        style = MaterialTheme.typography.headlineMedium.copy(
-                            color = LastBiteColors.Primary,
-                            fontWeight = FontWeight.Bold
+                        msg,
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            color = if (isSuccess) LastBiteColors.Olive else LastBiteColors.RejectRed,
+                            fontWeight = FontWeight.SemiBold
                         )
                     )
                 }
             }
 
-            statusMsg?.let { msg ->
-                Text(
-                    text = msg,
-                    style = MaterialTheme.typography.bodyMedium.copy(
-                        color = if (isSuccess) LastBiteColors.PrimaryPressed else LastBiteColors.RejectRed,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                )
-            }
-
             FluidPrimaryButton(
-                text = "Confirm Cash Received",
+                text = if (isSuccess) "Done — Cash Verified" else "Confirm Cash Received",
+                shapeRadius = 14.dp,
                 onClick = {
-                    state.verifyQrPickup(inputCode)
-                        .onSuccess { completed ->
+                    val code = activeOrder?.id ?: "#LB-2048"
+                    state.verifyQrPickup(code)
+                        .onSuccess {
                             isSuccess = true
-                            statusMsg = "Order ${completed.id} completed! +${completed.totalWeightKg} kg added to SDG 12 impact."
+                            statusMsg = "Order ${it.id} verified! +${it.totalWeightKg} kg added to SDG 12."
                             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                         }
-                        .onFailure { err ->
+                        .onFailure {
                             isSuccess = false
-                            statusMsg = err.message
+                            statusMsg = it.message
                         }
                 }
             )

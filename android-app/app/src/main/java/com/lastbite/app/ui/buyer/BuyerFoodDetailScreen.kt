@@ -4,20 +4,20 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ArrowBackIosNew
-import androidx.compose.material.icons.rounded.Eco
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.LocationOn
-import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -25,36 +25,50 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.lastbite.app.core.AppState
 import com.lastbite.app.core.Screen
 import com.lastbite.app.core.formatIdrShort
-import com.lastbite.app.motion.staggeredReveal
+import com.lastbite.app.motion.fluidPress
 import com.lastbite.app.theme.LastBiteColors
+import com.lastbite.app.ui.components.CircularBackButton
 import com.lastbite.app.ui.components.FluidPrimaryButton
-import com.lastbite.app.ui.components.PricePair
-import com.lastbite.app.ui.components.StatusPill
+import com.lastbite.app.ui.components.MiniMapPreviewCard
 import com.lastbite.app.ui.components.drawableForImageKey
 
+/**
+ * Pixel-faithful Buyer Food Detail matching Stitch `Buyer - Food Detail (Editorial)`:
+ * - Inset rounded-corner hero photo (NOT full-bleed)
+ * - Clean white canvas with inline metadata columns (no heavy gray boxes)
+ * - Mini map preview card with Directions pill
+ * - Bottom bar: inline `− 1 +` pill stepper + solid olive `Reserve & Get QR Pass`
+ */
 @Composable
 fun BuyerFoodDetailScreen(state: AppState) {
     val product = state.selectedProduct ?: state.products.firstOrNull() ?: return
+    var qty by remember { mutableIntStateOf(1) }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(LastBiteColors.SurfaceBg)
+            .background(Color.White)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(bottom = 110.dp)
+                .statusBarsPadding()
+                .padding(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 100.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            // Inset rounded hero image
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(310.dp)
+                    .height(275.dp)
+                    .clip(RoundedCornerShape(22.dp))
             ) {
                 Image(
                     painter = painterResource(drawableForImageKey(product.imageKey)),
@@ -62,162 +76,166 @@ fun BuyerFoodDetailScreen(state: AppState) {
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()
                 )
-                Box(
-                    modifier = Modifier
-                        .statusBarsPadding()
-                        .padding(16.dp)
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .background(Color.Black.copy(alpha = 0.42f))
-                        .clickable { state.navigateTo(Screen.BuyerExploreHome) },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        Icons.Rounded.ArrowBackIosNew,
-                        contentDescription = "Back",
-                        tint = Color.White,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
+                CircularBackButton(
+                    onClick = { state.navigateBack() },
+                    bgColor = Color.White.copy(alpha = 0.88f),
+                    tint = LastBiteColors.Ink,
+                    modifier = Modifier.padding(12.dp)
+                )
             }
 
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .offset(y = (-24).dp)
-                    .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
-                    .background(LastBiteColors.CardWhite)
-                    .padding(horizontal = 24.dp, vertical = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .staggeredReveal(0),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = product.vendorName,
-                        style = MaterialTheme.typography.labelLarge.copy(color = LastBiteColors.Primary)
-                    )
-                    StatusPill(
-                        text = "${product.stock} portions left",
-                        bgColor = LastBiteColors.AmberSoft,
-                        textColor = LastBiteColors.AmberBadge
-                    )
-                }
-
+                Text(product.vendorName, style = MaterialTheme.typography.bodyMedium)
                 Text(
-                    text = product.name,
-                    style = MaterialTheme.typography.headlineLarge,
-                    modifier = Modifier.staggeredReveal(1)
+                    "${product.stock} portions left",
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        color = LastBiteColors.Ink,
+                        fontWeight = FontWeight.SemiBold
+                    )
                 )
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.staggeredReveal(2)
-                ) {
-                    PricePair(product.rescuePriceIdr, product.originalPriceIdr)
-                    StatusPill(
-                        text = "Save ${product.discountPercent}%",
-                        bgColor = LastBiteColors.SageTint,
-                        textColor = LastBiteColors.PrimaryPressed
-                    )
-                }
-
-                Text(
-                    text = product.description,
-                    style = MaterialTheme.typography.bodyLarge.copy(color = LastBiteColors.Muted),
-                    modifier = Modifier.staggeredReveal(3)
-                )
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .staggeredReveal(4),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    DetailMetricCard(
-                        icon = Icons.Rounded.Schedule,
-                        label = "Pickup By",
-                        value = product.pickupEnd,
-                        modifier = Modifier.weight(1f)
-                    )
-                    DetailMetricCard(
-                        icon = Icons.Rounded.LocationOn,
-                        label = "Distance",
-                        value = "${product.distanceKm} km",
-                        modifier = Modifier.weight(1f)
-                    )
-                    DetailMetricCard(
-                        icon = Icons.Rounded.Eco,
-                        label = "SDG 12",
-                        value = "+${product.weightKg} kg",
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(LastBiteColors.SageSoft)
-                        .border(1.dp, LastBiteColors.SageBorder, RoundedCornerShape(16.dp))
-                        .padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Text(
-                        text = product.vendorAddress,
-                        style = MaterialTheme.typography.labelLarge
-                    )
-                    Text(
-                        text = "Pay cash at counter when showing your QR Pickup Pass.",
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                }
             }
+
+            Text(product.name, style = MaterialTheme.typography.headlineLarge)
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    formatIdrShort(product.rescuePriceIdr),
+                    style = MaterialTheme.typography.headlineLarge.copy(fontSize = 26.sp)
+                )
+                Text(
+                    formatIdrShort(product.originalPriceIdr),
+                    style = MaterialTheme.typography.bodyLarge.copy(
+                        color = LastBiteColors.Subtle,
+                        textDecoration = TextDecoration.LineThrough
+                    )
+                )
+                Text(
+                    "Save ${product.discountPercent}%",
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        color = LastBiteColors.Olive,
+                        fontWeight = FontWeight.Bold
+                    )
+                )
+            }
+
+            Text(
+                text = product.description,
+                style = MaterialTheme.typography.bodyLarge.copy(color = LastBiteColors.Muted)
+            )
+
+            HorizontalDivider(color = LastBiteColors.Hairline)
+
+            // Minimal 3-column inline text row matching Stitch
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                DetailInlineStat("Pickup By", product.pickupEnd)
+                DetailInlineStat("Distance", "${product.distanceKm} km")
+                DetailInlineStat("SDG 12 Saved", "+${product.weightKg} kg", LastBiteColors.Olive)
+            }
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Icon(Icons.Rounded.LocationOn, contentDescription = null, tint = LastBiteColors.Olive, modifier = Modifier.size(15.dp))
+                Text(
+                    "${product.vendorAddress} — Pay cash at counter",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
+
+            MiniMapPreviewCard(
+                badgeText = "Directions",
+                height = 90.dp,
+                onClick = { state.navigateTo(Screen.NearbyMapDiscovery) }
+            )
         }
 
-        // Fixed translucent bottom CTA
-        Box(
+        // Fixed clean white bottom action bar
+        Row(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .background(LastBiteColors.TranslucentGlass)
-                .border(1.dp, LastBiteColors.TranslucentHighlight)
+                .background(Color.White)
+                .border(0.5.dp, LastBiteColors.Hairline)
                 .navigationBarsPadding()
-                .padding(horizontal = 20.dp, vertical = 14.dp)
+                .padding(horizontal = 18.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            Row(
+                modifier = Modifier
+                    .height(48.dp)
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(LastBiteColors.InputFill)
+                    .padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                val minusInteraction = remember { MutableInteractionSource() }
+                Icon(
+                    Icons.Rounded.Remove,
+                    contentDescription = "Decrease",
+                    tint = LastBiteColors.Ink,
+                    modifier = Modifier
+                        .size(20.dp)
+                        .fluidPress(minusInteraction, 0.85f)
+                        .clickable(interactionSource = minusInteraction, indication = null) {
+                            if (qty > 1) qty--
+                        }
+                )
+                Text("$qty", style = MaterialTheme.typography.titleMedium)
+                val plusInteraction = remember { MutableInteractionSource() }
+                Icon(
+                    Icons.Rounded.Add,
+                    contentDescription = "Increase",
+                    tint = LastBiteColors.Ink,
+                    modifier = Modifier
+                        .size(20.dp)
+                        .fluidPress(plusInteraction, 0.85f)
+                        .clickable(interactionSource = plusInteraction, indication = null) {
+                            if (qty < product.stock) qty++
+                        }
+                )
+            }
+
             FluidPrimaryButton(
-                text = "Reserve Now — ${formatIdrShort(product.rescuePriceIdr)}",
+                text = "Reserve & Get QR Pass",
                 onClick = {
-                    state.addToBasket(product.id)
+                    repeat(qty) { state.addToBasket(product.id) }
                     state.navigateTo(Screen.BuyerReservationSummary)
-                }
+                },
+                shapeRadius = 24.dp,
+                height = 48.dp,
+                modifier = Modifier.weight(1f)
             )
         }
     }
 }
 
 @Composable
-private fun DetailMetricCard(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+private fun DetailInlineStat(
     label: String,
     value: String,
-    modifier: Modifier = Modifier,
+    valueColor: Color = LastBiteColors.Ink,
 ) {
-    Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
-            .background(LastBiteColors.InputFill)
-            .padding(vertical = 12.dp, horizontal = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        Icon(icon, contentDescription = null, tint = LastBiteColors.Primary, modifier = Modifier.size(18.dp))
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(label, style = MaterialTheme.typography.labelSmall)
-        Text(value, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
+        Text(
+            value,
+            style = MaterialTheme.typography.titleMedium.copy(
+                color = valueColor,
+                fontWeight = FontWeight.Bold
+            )
+        )
     }
 }

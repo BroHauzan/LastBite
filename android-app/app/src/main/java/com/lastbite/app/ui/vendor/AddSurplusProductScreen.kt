@@ -9,7 +9,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ArrowBackIosNew
+import androidx.compose.material.icons.rounded.CameraAlt
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -22,17 +23,19 @@ import com.lastbite.app.core.AddProductRequest
 import com.lastbite.app.core.AppState
 import com.lastbite.app.core.Screen
 import com.lastbite.app.theme.LastBiteColors
+import com.lastbite.app.ui.components.CircularBackButton
 import com.lastbite.app.ui.components.FluidPrimaryButton
-import com.lastbite.app.ui.components.StatusPill
 
+/**
+ * Pixel-faithful Add Surplus Product matching Stitch screenshot.
+ */
 @Composable
 fun AddSurplusProductScreen(state: AppState) {
-    var name by remember { mutableStateOf("") }
-    var description by remember { mutableStateOf("Fresh closing-time batch rescued today.") }
+    var name by remember { mutableStateOf("Assorted Croissant Box") }
     var category by remember { mutableStateOf("bakery") }
     var origPriceText by remember { mutableStateOf("40000") }
     var rescuePriceText by remember { mutableStateOf("18000") }
-    var stockText by remember { mutableStateOf("4") }
+    var stockText by remember { mutableStateOf("3") }
     var weightText by remember { mutableStateOf("0.45") }
     var pickupStart by remember { mutableStateOf("20:00") }
     var pickupEnd by remember { mutableStateOf("21:30") }
@@ -47,54 +50,65 @@ fun AddSurplusProductScreen(state: AppState) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(LastBiteColors.SurfaceBg)
+            .background(Color.White)
             .verticalScroll(rememberScrollState())
             .statusBarsPadding()
             .navigationBarsPadding()
-            .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+            .padding(horizontal = 20.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(
-                modifier = Modifier
-                    .size(38.dp)
-                    .clip(CircleShape)
-                    .background(LastBiteColors.CardWhite)
-                    .border(1.dp, LastBiteColors.Hairline, CircleShape)
-                    .clickable { state.navigateTo(Screen.VendorProductDashboard) },
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(Icons.Rounded.ArrowBackIosNew, contentDescription = "Back", modifier = Modifier.size(16.dp))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                CircularBackButton(onClick = { state.navigateBack() })
+                Text("Add Surplus Item", style = MaterialTheme.typography.titleLarge)
             }
-            Column {
-                Text("Add Surplus Item", style = MaterialTheme.typography.headlineMedium)
-                Text("Step 1 of 1", style = MaterialTheme.typography.bodyMedium)
+            Text("Step 1 of 1", style = MaterialTheme.typography.labelSmall)
+        }
+
+        // Photo upload placeholder card
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(92.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(LastBiteColors.InputFill)
+                .border(1.dp, LastBiteColors.Hairline, RoundedCornerShape(14.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Icon(Icons.Rounded.CameraAlt, contentDescription = null, tint = LastBiteColors.Subtle, modifier = Modifier.size(22.dp))
+                Text("Take or upload food photo", style = MaterialTheme.typography.labelSmall)
             }
         }
 
+        Text("Product Name", style = MaterialTheme.typography.labelLarge)
         OutlinedTextField(
             value = name,
             onValueChange = { name = it; errorMsg = null },
-            label = { Text("Product Name") },
-            placeholder = { Text("e.g. Cinnamon Brioche Box") },
             singleLine = true,
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(12.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                unfocusedBorderColor = LastBiteColors.Hairline,
+                focusedBorderColor = LastBiteColors.Olive
+            ),
             modifier = Modifier.fillMaxWidth()
         )
 
+        Text("Category", style = MaterialTheme.typography.labelLarge)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("bakery" to "Bakery", "meals" to "Meals", "drinks" to "Drinks", "produce" to "Produce").forEach { (k, l) ->
                 val active = category == k
                 Box(
                     modifier = Modifier
                         .clip(CircleShape)
-                        .background(if (active) LastBiteColors.Primary else LastBiteColors.CardWhite)
-                        .border(1.dp, if (active) LastBiteColors.Primary else LastBiteColors.Hairline, CircleShape)
+                        .background(if (active) LastBiteColors.Olive else Color.White)
+                        .border(1.dp, if (active) LastBiteColors.Olive else LastBiteColors.Hairline, CircleShape)
                         .clickable { category = k }
-                        .padding(horizontal = 14.dp, vertical = 8.dp)
+                        .padding(horizontal = 14.dp, vertical = 7.dp)
                 ) {
                     Text(l, style = MaterialTheme.typography.labelMedium.copy(color = if (active) Color.White else LastBiteColors.Ink))
                 }
@@ -102,101 +116,107 @@ fun AddSurplusProductScreen(state: AppState) {
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            OutlinedTextField(
-                value = origPriceText,
-                onValueChange = { origPriceText = it },
-                label = { Text("Original Price (Rp)") },
-                singleLine = true,
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.weight(1f)
-            )
-            OutlinedTextField(
-                value = rescuePriceText,
-                onValueChange = { rescuePriceText = it },
-                label = { Text("Rescue Price (Rp)") },
-                singleLine = true,
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.weight(1f)
-            )
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Original Price", style = MaterialTheme.typography.labelMedium)
+                OutlinedTextField(
+                    value = origPriceText,
+                    onValueChange = { origPriceText = it },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = LastBiteColors.Hairline, focusedBorderColor = LastBiteColors.Olive)
+                )
+            }
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Rescue Price", style = MaterialTheme.typography.labelMedium)
+                OutlinedTextField(
+                    value = rescuePriceText,
+                    onValueChange = { rescuePriceText = it },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = LastBiteColors.Hairline, focusedBorderColor = LastBiteColors.Olive)
+                )
+            }
         }
-
         if (discountPct > 0) {
-            StatusPill(
-                text = "$discountPct% discount applied",
-                bgColor = LastBiteColors.SageTint,
-                textColor = LastBiteColors.PrimaryPressed
+            Text(
+                "$discountPct% discount applied",
+                style = MaterialTheme.typography.labelSmall.copy(color = LastBiteColors.Olive, fontWeight = FontWeight.SemiBold)
             )
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            OutlinedTextField(
-                value = stockText,
-                onValueChange = { stockText = it },
-                label = { Text("Stock Qty") },
-                singleLine = true,
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.weight(1f)
-            )
-            OutlinedTextField(
-                value = weightText,
-                onValueChange = { weightText = it },
-                label = { Text("Weight / Box (kg)") },
-                singleLine = true,
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.weight(1f)
-            )
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Stock Quantity", style = MaterialTheme.typography.labelMedium)
+                OutlinedTextField(
+                    value = stockText,
+                    onValueChange = { stockText = it },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = LastBiteColors.Hairline, focusedBorderColor = LastBiteColors.Olive)
+                )
+            }
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Est. Weight per Box", style = MaterialTheme.typography.labelMedium)
+                OutlinedTextField(
+                    value = weightText,
+                    onValueChange = { weightText = it },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = LastBiteColors.Hairline, focusedBorderColor = LastBiteColors.Olive)
+                )
+            }
         }
 
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            Icon(Icons.Rounded.Schedule, contentDescription = null, tint = LastBiteColors.Muted, modifier = Modifier.size(14.dp))
+            Text("Flash Pickup Window", style = MaterialTheme.typography.labelLarge)
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            OutlinedTextField(
-                value = pickupStart,
-                onValueChange = { pickupStart = it },
-                label = { Text("Start Time") },
-                singleLine = true,
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.weight(1f)
-            )
-            OutlinedTextField(
-                value = pickupEnd,
-                onValueChange = { pickupEnd = it },
-                label = { Text("End Time") },
-                singleLine = true,
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.weight(1f)
-            )
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Start Time", style = MaterialTheme.typography.labelSmall)
+                OutlinedTextField(
+                    value = pickupStart,
+                    onValueChange = { pickupStart = it },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = LastBiteColors.Hairline, focusedBorderColor = LastBiteColors.Olive)
+                )
+            }
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("End Time", style = MaterialTheme.typography.labelSmall)
+                OutlinedTextField(
+                    value = pickupEnd,
+                    onValueChange = { pickupEnd = it },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = LastBiteColors.Hairline, focusedBorderColor = LastBiteColors.Olive)
+                )
+            }
         }
 
-        OutlinedTextField(
-            value = description,
-            onValueChange = { description = it },
-            label = { Text("Description") },
-            shape = RoundedCornerShape(14.dp),
-            modifier = Modifier.fillMaxWidth()
-        )
+        errorMsg?.let { Text(it, style = MaterialTheme.typography.bodyMedium.copy(color = LastBiteColors.RejectRed)) }
 
-        errorMsg?.let {
-            Text(it, style = MaterialTheme.typography.bodyMedium.copy(color = LastBiteColors.RejectRed, fontWeight = FontWeight.Medium))
-        }
-
+        Spacer(Modifier.height(6.dp))
         FluidPrimaryButton(
             text = "Publish Surplus Item",
             onClick = {
-                val req = AddProductRequest(
-                    vendorId = "v_roti_cen",
-                    name = name,
-                    description = description,
-                    category = category,
-                    originalPriceIdr = origPrice,
-                    rescuePriceIdr = rescuePrice,
-                    stock = stockText.toIntOrNull() ?: 1,
-                    weightKg = weightText.toDoubleOrNull() ?: 0.45,
-                    pickupStart = pickupStart,
-                    pickupEnd = pickupEnd
-                )
-                state.addSurplusProduct(req)
-                    .onSuccess { state.navigateTo(Screen.VendorProductDashboard) }
+                state.addSurplusProduct(
+                    AddProductRequest(
+                        vendorId = "v_roti_cen",
+                        name = name,
+                        description = "Fresh closing-time batch rescued today.",
+                        category = category,
+                        originalPriceIdr = origPrice,
+                        rescuePriceIdr = rescuePrice,
+                        stock = stockText.toIntOrNull() ?: 1,
+                        weightKg = weightText.toDoubleOrNull() ?: 0.45,
+                        pickupStart = pickupStart,
+                        pickupEnd = pickupEnd
+                    )
+                ).onSuccess { state.navigateTo(Screen.VendorProductDashboard) }
                     .onFailure { errorMsg = it.message }
-            }
+            },
+            shapeRadius = 14.dp
         )
     }
 }
